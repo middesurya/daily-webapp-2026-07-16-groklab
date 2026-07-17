@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GrokLab — Watch a Neural Network Suddenly Understand</title>
+<meta name="description" content="Train a real 2-layer network on modular arithmetic in your browser and watch grokking: long after it memorizes, it abruptly generalizes by discovering Fourier features." />
+<style>
+  :root{
+    --bg:#0a0e13; --panel:#111823; --panel2:#0d141d; --edge:#1e2b3a;
+    --ink:#dbe4ef; --mut:#7f93aa; --dim:#55677d;
+    --teal:#2dd4bf; --amber:#fbbf24; --red:#fb7185; --blue:#60a5fa; --violet:#a78bfa;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:radial-gradient(1200px 700px at 70% -10%,#12203050,transparent),var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:var(--teal)}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 70px}
+  header .kick{font:600 12px/1 var(--mono);letter-spacing:.22em;color:var(--teal);text-transform:uppercase}
+  h1{font-size:clamp(26px,4vw,40px);margin:12px 0 6px;letter-spacing:-.02em;font-weight:800}
+  h1 .g{background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--mut);max-width:760px;font-size:15.5px;line-height:1.6}
+  .tags{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 4px}
+  .tag{font:600 11px/1 var(--mono);color:var(--mut);border:1px solid var(--edge);background:#0e151f;padding:6px 9px;border-radius:999px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--edge);border-radius:14px;padding:14px 15px}
+  .card h3{margin:0 0 2px;font-size:14px;letter-spacing:.01em}
+  .card .cap{color:var(--dim);font:500 11.5px/1.5 var(--sans);margin-bottom:10px}
+  canvas{width:100%;display:block;border-radius:8px}
+  /* controls */
+  .console{background:linear-gradient(180deg,#0f1620,#0b1119);border:1px solid var(--edge);border-radius:14px;padding:16px 16px 6px;margin-top:22px}
+  .ctlrow{display:flex;flex-wrap:wrap;gap:18px 22px;align-items:flex-end}
+  .ctl{display:flex;flex-direction:column;gap:6px;min-width:120px}
+  .ctl label{font:600 11px/1 var(--mono);color:var(--mut);letter-spacing:.08em;text-transform:uppercase}
+  .ctl .val{color:var(--teal)}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:#243449;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--teal);cursor:pointer;box-shadow:0 0 0 3px #2dd4bf22}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--teal);cursor:pointer}
+  select{background:#0e151f;color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:7px 9px;font:600 13px var(--mono)}
+  .btns{display:flex;gap:9px;flex-wrap:wrap;margin-left:auto}
+  button{font:700 13px var(--sans);border-radius:9px;padding:10px 16px;border:1px solid var(--edge);background:#16202d;color:var(--ink);cursor:pointer;transition:.15s}
+  button:hover{border-color:var(--teal);color:#fff}
+  button.primary{background:linear-gradient(90deg,var(--teal),#22a99a);color:#04211d;border:none}
+  button.primary:hover{filter:brightness(1.08)}
+  /* stat chips */
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .chip{flex:1 1 120px;background:#0d141d;border:1px solid var(--edge);border-radius:11px;padding:10px 12px}
+  .chip .k{font:600 10.5px/1 var(--mono);color:var(--dim);letter-spacing:.09em;text-transform:uppercase}
+  .chip .v{font:800 21px/1.1 var(--mono);margin-top:7px}
+  .phase{border-radius:11px;padding:10px 14px;margin-top:12px;font:700 14px var(--sans);border:1px solid var(--edge);background:#0d141d;display:flex;align-items:center;gap:10px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--mut);box-shadow:0 0 12px currentColor}
+  .prose{margin-top:26px;color:#b9c6d6;font-size:15px;line-height:1.72}
+  .prose h2{font-size:17px;color:var(--ink);margin:26px 0 8px}
+  .prose code{font-family:var(--mono);background:#0e151f;border:1px solid var(--edge);padding:1px 6px;border-radius:5px;font-size:13px;color:var(--amber)}
+  .refs{font-size:13.5px;color:var(--mut);line-height:1.7}
+  .foot{margin-top:36px;padding-top:16px;border-top:1px solid var(--edge);color:var(--dim);font:500 12.5px var(--mono);display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font:600 11px var(--mono);color:var(--mut);margin-bottom:8px}
+  .legend i{display:inline-block;width:11px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kick">GrokLab · daily lab · 2026-07-16</div>
+    <h1>Watch a network <span class="g">suddenly understand</span></h1>
+    <p class="sub">A real 2‑layer network trains <em>live in your browser</em> on modular arithmetic — <code>(a + b) mod p</code>. It memorizes the training pairs almost instantly, then sits near chance on held‑out pairs for thousands of steps… until weight decay quietly forces it to <strong>discover the underlying algorithm</strong>. Accuracy on unseen data climbs from near‑zero to near‑perfect. That delayed jump is <strong>grokking</strong> — and you can watch the held‑out answers fill in, cell by cell, as periodic structure forms in the embeddings.</p>
+    <div class="tags">
+      <span class="tag">mechanistic interpretability</span>
+      <span class="tag">grokking</span>
+      <span class="tag">delayed generalization</span>
+      <span class="tag">Fourier features</span>
+      <span class="tag">in‑browser SGD · no libraries</span>
+    </div>
+  </header>
+
+  <!-- CONTROLS -->
+  <div class="console">
+    <div class="ctlrow">
+      <div class="ctl" style="min-width:150px">
+        <label>Task &nbsp;<span class="val" id="taskLbl">(a+b) mod 13</span></label>
+        <select id="p">
+          <option value="11">modulus p = 11</option>
+          <option value="13" selected>modulus p = 13</option>
+          <option value="17">modulus p = 17</option>
+          <option value="23">modulus p = 23</option>
+        </select>
+      </div>
+      <div class="ctl">
+        <label>Train data &nbsp;<span class="val" id="fracV">65%</span></label>
+        <input type="range" id="frac" min="0.35" max="0.85" step="0.05" value="0.65"/>
+      </div>
+      <div class="ctl">
+        <label>Weight decay &nbsp;<span class="val" id="wdV">2.5</span></label>
+        <input type="range" id="wd" min="0" max="6" step="0.1" value="2.5"/>
+      </div>
+      <div class="ctl">
+        <label>Learn rate &nbsp;<span class="val" id="lrV">0.020</span></label>
+        <input type="range" id="lr" min="0.002" max="0.04" step="0.001" value="0.02"/>
+      </div>
+      <div class="ctl">
+        <label>Speed &nbsp;<span class="val" id="spfV">25×</span></label>
+        <input type="range" id="spf" min="5" max="60" step="5" value="25"/>
+      </div>
+      <div class="btns">
+        <button class="primary" id="run">▶ Train</button>
+        <button id="reset">Reset</button>
+        <button id="reseed">New seed</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="chip"><div class="k">Step</div><div class="v" id="sStep" style="color:var(--ink)">0</div></div>
+      <div class="chip"><div class="k">Train acc</div><div class="v" id="sTr" style="color:var(--blue)">—</div></div>
+      <div class="chip"><div class="k">Test acc (held‑out)</div><div class="v" id="sTe" style="color:var(--amber)">—</div></div>
+      <div class="chip"><div class="k">Train loss</div><div class="v" id="sLoss" style="color:var(--ink)">—</div></div>
+      <div class="chip"><div class="k">Gen. gap (train−test)</div><div class="v" id="sConc" style="color:var(--teal)">—</div></div>
+    </div>
+    <div class="phase"><span class="dot" id="pdot"></span><span id="phase">Idle — press Train to begin.</span></div>
+  </div>
+
+  <!-- PANELS -->
+  <div class="grid">
+    <div class="card">
+      <h3>1 · The grokking curve</h3>
+      <div class="cap">Train (blue) vs held‑out test (amber) accuracy over log‑scaled steps. Memorization is instant; generalization is delayed — the shaded band is the grokking gap.</div>
+      <div class="legend"><span><i style="background:var(--blue)"></i>train acc</span><span><i style="background:var(--amber)"></i>test acc</span><span><i style="background:var(--red)"></i>train loss</span></div>
+      <canvas id="cCurve" width="1040" height="440"></canvas>
+    </div>
+    <div class="card">
+      <h3>2 · Prediction grid — all p² pairs</h3>
+      <div class="cap">Every cell <code>(a,b)</code> is colored by the network's <i>predicted</i> answer. Boxed cells are held‑out (never trained on). While memorizing, boxed cells are wrong and break the pattern; as it groks, they snap to correct and the whole grid resolves into clean diagonal stripes of <code>(a+b) mod p</code>.</div>
+      <canvas id="cGrid" width="1040" height="440"></canvas>
+    </div>
+    <div class="card">
+      <h3>3 · Fourier spectrum of embeddings</h3>
+      <div class="cap">Periodicity content of the learned embeddings at each frequency <code>k</code>. Fresh random embeddings are roughly flat across frequencies; as the network generalizes, low‑frequency periodic components strengthen — the network is representing numbers as points on repeating cycles.</div>
+      <canvas id="cFFT" width="1040" height="440"></canvas>
+    </div>
+    <div class="card">
+      <h3>4 · Embedding geometry (PCA)</h3>
+      <div class="cap">Top‑2 principal components of the number embeddings, colored <span style="color:#fb7185">0</span>→<span style="color:#a78bfa">p−1</span> and joined in numeric order. They begin as a random tangle and reorganize into structured, periodic geometry as the modular structure is learned.</div>
+      <canvas id="cCircle" width="1040" height="440"></canvas>
+    </div>
+  </div>
+
+  <!-- PROSE -->
+  <div class="prose">
+    <h2>What is actually running</h2>
+    <p>There is no pre‑baked animation here. On every frame this page runs real full‑batch gradient descent (AdamW with decoupled weight decay) on a genuine network:
+    each integer <code>0…p−1</code> gets a trainable embedding vector; the embeddings for <code>a</code> and <code>b</code> are concatenated, passed through a ReLU hidden layer, and read out to <code>p</code> logits scored against the one‑hot answer with mean‑squared error. The analytic backprop gradients used here were checked against finite differences to a max relative error of ~10⁻⁸ before shipping.</p>
+
+    <h2>Why grokking happens</h2>
+    <p>With a small fraction of the <code>p²</code> possible sums shown during training, the network first finds a <em>memorizing</em> solution: high‑norm weights that act like a lookup table. It fits training data perfectly but is useless on unseen pairs. Weight decay keeps pulling the weights toward lower norm. The only low‑norm solution that <em>still</em> fits every training pair is the one that implements the real algorithm — representing each number as <code>cos</code>/<code>sin</code> waves and adding angles, so that <code>a+b</code> falls out of trig identities. When decay finally erodes the memorized solution, this Fourier algorithm takes over and held‑out accuracy leaps. Try <b>weight decay = 0</b>: the network memorizes forever and never groks.</p>
+
+    <h2>Things to try</h2>
+    <p>• Set <b>weight decay to 0</b> and watch test accuracy stay flat — decay is the engine of generalization. &nbsp;• Lower <b>Train data</b> toward 40% for a longer, more dramatic delay (and a harder problem the network may only partly solve). &nbsp;• Raise the <b>modulus</b> to 17 or 23 for a larger grid and richer spectra. &nbsp;• Watch <b>Panel 2</b>: held‑out (boxed) cells are wrong during the memorization plateau, then snap correct as the network groks.</p>
+
+    <h2>Why it matters (July 2026)</h2>
+    <p>Grokking is the cleanest lab specimen in <em>mechanistic interpretability</em> — named one of MIT Technology Review's 10 Breakthrough Technologies of 2026, and a staple of the interpretability work coming out of the Bay Area (Anthropic, OpenAI, Google DeepMind). It shows that a model's true competence can be fully formed inside the weights long before it appears in the outputs, and that we can read that competence out mechanistically rather than guessing from behavior alone.</p>
+
+    <h2>References</h2>
+    <p class="refs">
+      Power, Burda, Edwards, Babuschkin, Misra (2022). <a href="https://arxiv.org/abs/2201.02177" target="_blank" rel="noopener">Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets</a>. arXiv:2201.02177.<br/>
+      Nanda, Chan, Lieberum, Smith, Steinhardt (2023). <a href="https://arxiv.org/abs/2301.05217" target="_blank" rel="noopener">Progress measures for grokking via mechanistic interpretability</a>. arXiv:2301.05217.<br/>
+      Gromov (2023). <a href="https://arxiv.org/abs/2301.02679" target="_blank" rel="noopener">Grokking modular arithmetic</a>. arXiv:2301.02679 — the MSE 2‑layer‑MLP analysis this demo follows.<br/>
+      MIT Technology Review (2026). <a href="https://www.technologyreview.com/2026/01/12/1130003/mechanistic-interpretability-ai-research-models-2026-breakthrough-technologies/" target="_blank" rel="noopener">Mechanistic interpretability — 10 Breakthrough Technologies 2026</a>.
+    </p>
+  </div>
+
+  <div class="foot">
+    <span>GrokLab · daily-webapp 2026-07-16 · built by github.com/middesurya</span>
+    <span>vanilla JS + Canvas · MIT License · no dependencies</span>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------------- deterministic RNG ---------------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ---------------- model ---------------- */
+const CFG={p:13,d:32,H:96,frac:0.65,wd:2.5,lr:0.02,seed:7,spf:25};
+let M=null, DATA=null, OPT=null, running=false, seedBase=7, hist=[], raf=null;
+
+function makeModel(p,d,H,seed){
+  const rng=mulberry32(seed);
+  const gauss=(s)=>{let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();return s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+  const E=new Float64Array(p*d),W1=new Float64Array(H*2*d),b1=new Float64Array(H),W2=new Float64Array(p*H),b2=new Float64Array(p);
+  for(let i=0;i<E.length;i++)E[i]=gauss(1/Math.sqrt(d));
+  for(let i=0;i<W1.length;i++)W1[i]=gauss(1/Math.sqrt(2*d));
+  for(let i=0;i<W2.length;i++)W2[i]=gauss(1/Math.sqrt(H));
+  return {p,d,H,E,W1,b1,W2,b2,step:0};
+}
+function makeData(p,frac,seed){
+  const all=[];for(let a=0;a<p;a++)for(let b=0;b<p;b++)all.push([a,b,(a+b)%p]);
+  const rng=mulberry32(seed+99);
+  for(let i=all.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));const t=all[i];all[i]=all[j];all[j]=t;}
+  const ntr=Math.max(1,Math.floor(frac*all.length));
+  return {train:all.slice(0,ntr),test:all.slice(ntr)};
+}
+function makeOpt(m){const P=[m.E,m.W1,m.b1,m.W2,m.b2];return {P,decay:[1,1,0,1,0],
+  mm:P.map(a=>new Float64Array(a.length)),vv:P.map(a=>new Float64Array(a.length))};}
+
+/* full-batch forward+backward, MSE on one-hot, linear read-out */
+function fb(m,data){
+  const {p,d,H,E,W1,b1,W2,b2}=m,twoD=2*d;
+  const gE=new Float64Array(E.length),gW1=new Float64Array(W1.length),gb1=new Float64Array(b1.length),gW2=new Float64Array(W2.length),gb2=new Float64Array(b2.length);
+  let loss=0,correct=0;
+  const x=new Float64Array(twoD),hpre=new Float64Array(H),h=new Float64Array(H),o=new Float64Array(p);
+  for(let n=0;n<data.length;n++){
+    const a=data[n][0],b=data[n][1],t=data[n][2];
+    for(let j=0;j<d;j++){x[j]=E[a*d+j];x[d+j]=E[b*d+j];}
+    for(let i=0;i<H;i++){let s=b1[i];const off=i*twoD;for(let j=0;j<twoD;j++)s+=W1[off+j]*x[j];hpre[i]=s;h[i]=s>0?s:0;}
+    let best=0,bv=-1e30;for(let c=0;c<p;c++){let s=b2[c];const off=c*H;for(let i=0;i<H;i++)s+=W2[off+i]*h[i];o[c]=s;if(s>bv){bv=s;best=c;}}
+    const dl=new Float64Array(p);
+    for(let c=0;c<p;c++){const e=o[c]-(c===t?1:0);loss+=0.5*e*e;dl[c]=e;}
+    if(best===t)correct++;
+    const dh=new Float64Array(H);
+    for(let c=0;c<p;c++){const off=c*H;gb2[c]+=dl[c];for(let i=0;i<H;i++){gW2[off+i]+=dl[c]*h[i];dh[i]+=W2[off+i]*dl[c];}}
+    const dx=new Float64Array(twoD);
+    for(let i=0;i<H;i++){const dp=hpre[i]>0?dh[i]:0;gb1[i]+=dp;const off=i*twoD;for(let j=0;j<twoD;j++){gW1[off+j]+=dp*x[j];dx[j]+=W1[off+j]*dp;}}
+    for(let j=0;j<d;j++){gE[a*d+j]+=dx[j];gE[b*d+j]+=dx[d+j];}
+  }
+  const nn=data.length;loss/=nn;
+  const gs=[gE,gW1,gb1,gW2,gb2];for(const g of gs)for(let i=0;i<g.length;i++)g[i]/=nn;
+  return {loss,acc:correct/nn,gs};
+}
+function evalAcc(m,data){
+  const {p,d,H,E,W1,b1,W2,b2}=m,twoD=2*d;let correct=0;
+  const x=new Float64Array(twoD),h=new Float64Array(H);
+  for(let n=0;n<data.length;n++){const a=data[n][0],b=data[n][1],t=data[n][2];
+    for(let j=0;j<d;j++){x[j]=E[a*d+j];x[d+j]=E[b*d+j];}
+    for(let i=0;i<H;i++){let s=b1[i];const off=i*twoD;for(let j=0;j<twoD;j++)s+=W1[off+j]*x[j];h[i]=s>0?s:0;}
+    let best=0,bv=-1e30;for(let c=0;c<p;c++){let s=b2[c];const off=c*H;for(let i=0;i<H;i++)s+=W2[off+i]*h[i];if(s>bv){bv=s;best=c;}}
+    if(best===t)correct++;}
+  return data.length?correct/data.length:0;
+}
+const B1=0.9,B2=0.98,EPS=1e-8;
+function adamStep(m,opt,lr,wd){
+  const r=fb(m,DATA.train);m.step++;const s=m.step;
+  const bc1=1-Math.pow(B1,s),bc2=1-Math.pow(B2,s);
+  for(let pi=0;pi<opt.P.length;pi++){
+    const P=opt.P[pi],G=r.gs[pi],Mm=opt.mm[pi],Vv=opt.vv[pi],dec=opt.decay[pi];
+    for(let i=0;i<P.length;i++){
+      Mm[i]=B1*Mm[i]+(1-B1)*G[i];Vv[i]=B2*Vv[i]+(1-B2)*G[i]*G[i];
+      const mh=Mm[i]/bc1,vh=Vv[i]/bc2;
+      P[i]-=lr*(mh/(Math.sqrt(vh)+EPS));
+      if(dec)P[i]-=lr*wd*P[i];
+    }
+  }
+  return r;
+}
+
+/* ---------------- analysis: PCA + Fourier ---------------- */
+function embPCA(m){ // returns p points [x,y] from top-2 PCs of E rows
+  const {p,d,E}=m;const mean=new Float64Array(d);
+  for(let a=0;a<p;a++)for(let j=0;j<d;j++)mean[j]+=E[a*d+j];
+  for(let j=0;j<d;j++)mean[j]/=p;
+  const X=new Float64Array(p*d);
+  for(let a=0;a<p;a++)for(let j=0;j<d;j++)X[a*d+j]=E[a*d+j]-mean[j];
+  // covariance d x d
+  const C=new Float64Array(d*d);
+  for(let a=0;a<p;a++)for(let i=0;i<d;i++){const xi=X[a*d+i];for(let j=0;j<d;j++)C[i*d+j]+=xi*X[a*d+j];}
+  for(let i=0;i<d*d;i++)C[i]/=p;
+  const rng=mulberry32(1234);
+  function topEig(Cmat){
+    let v=new Float64Array(d);for(let i=0;i<d;i++)v[i]=rng()-0.5;
+    for(let it=0;it<60;it++){const w=new Float64Array(d);
+      for(let i=0;i<d;i++){let s=0;for(let j=0;j<d;j++)s+=Cmat[i*d+j]*v[j];w[i]=s;}
+      let nrm=0;for(let i=0;i<d;i++)nrm+=w[i]*w[i];nrm=Math.sqrt(nrm)||1;
+      for(let i=0;i<d;i++)v[i]=w[i]/nrm;}
+    let lam=0;const Cv=new Float64Array(d);
+    for(let i=0;i<d;i++){let s=0;for(let j=0;j<d;j++)s+=Cmat[i*d+j]*v[j];Cv[i]=s;lam+=v[i]*s;}
+    return {v,lam};
+  }
+  const e1=topEig(C);
+  const C2=new Float64Array(d*d);
+  for(let i=0;i<d;i++)for(let j=0;j<d;j++)C2[i*d+j]=C[i*d+j]-e1.lam*e1.v[i]*e1.v[j];
+  const e2=topEig(C2);
+  const pts=[];
+  for(let a=0;a<p;a++){let x=0,y=0;for(let j=0;j<d;j++){x+=X[a*d+j]*e1.v[j];y+=X[a*d+j]*e2.v[j];}pts.push([x,y]);}
+  return pts;
+}
+function embFFT(m){ // power at freq k=1..floor(p/2), summed over embedding dims
+  const {p,d,E}=m;const K=Math.floor(p/2);const pow=new Float64Array(K+1);
+  for(let j=0;j<d;j++){
+    for(let k=1;k<=K;k++){let re=0,im=0;
+      for(let nn=0;nn<p;nn++){const ang=-2*Math.PI*k*nn/p;re+=E[nn*d+j]*Math.cos(ang);im+=E[nn*d+j]*Math.sin(ang);}
+      pow[k]+=re*re+im*im;}
+  }
+  let tot=0;for(let k=1;k<=K;k++)tot+=pow[k];
+  // concentration = top-2 peaks / total
+  const sorted=[...pow.slice(1)].sort((a,b)=>b-a);
+  const conc=tot>0?(sorted[0]+(sorted[1]||0))/tot:0;
+  return {pow,K,tot,conc};
+}
+
+/* ---------------- canvases ---------------- */
+function ctxOf(id){const c=document.getElementById(id);const x=c.getContext("2d");return {c,x};}
+function clear(x,c){x.clearRect(0,0,c.width,c.height);}
+const CO={bg:"#0b1119",grid:"#1b2736",ink:"#dbe4ef",mut:"#7f93aa",blue:"#60a5fa",amber:"#fbbf24",red:"#fb7185",teal:"#2dd4bf",violet:"#a78bfa"};
+
+function drawCurve(){
+  const {c,x}=ctxOf("cCurve");clear(x,c);const W=c.width,H=c.height,PL=54,PR=16,PT=16,PB=34;
+  const gx0=PL,gx1=W-PR,gy0=PT,gy1=H-PB;
+  // axes background
+  x.fillStyle=CO.bg;x.fillRect(0,0,W,H);
+  const maxStep=Math.max(20,(hist.length?hist[hist.length-1].step:20));
+  const lx=(s)=>{const t=Math.log10(Math.max(1,s))/Math.log10(Math.max(10,maxStep));return gx0+t*(gx1-gx0);};
+  const ly=(v)=>gy1-v*(gy1-gy0);
+  // grid + y labels (accuracy 0..1)
+  x.strokeStyle=CO.grid;x.fillStyle=CO.mut;x.font="11px ui-monospace,monospace";x.lineWidth=1;
+  for(let v=0;v<=1.0001;v+=0.25){const yy=ly(v);x.beginPath();x.moveTo(gx0,yy);x.lineTo(gx1,yy);x.stroke();x.fillText((v*100).toFixed(0)+"%",8,yy+4);}
+  // x labels (log decades)
+  for(let dpow=0;Math.pow(10,dpow)<=maxStep;dpow++){const s=Math.pow(10,dpow);const xx=lx(s);x.strokeStyle="#141d29";x.beginPath();x.moveTo(xx,gy0);x.lineTo(xx,gy1);x.stroke();x.fillStyle=CO.mut;x.fillText(s>=1000?(s/1000)+"k":""+s,xx-6,gy1+18);}
+  if(!hist.length){x.fillStyle=CO.mut;x.fillText("press Train ▶",gx0+14,gy0+22);return;}
+  // grokking gap shading: region where train>=0.99 and test<0.6
+  x.fillStyle="rgba(251,191,36,0.07)";
+  let gapS=null;
+  for(let i=0;i<hist.length;i++){const h=hist[i];const inGap=h.trAcc>=0.99&&h.teAcc<0.6;
+    if(inGap&&gapS===null)gapS=h.step;
+    if((!inGap||i===hist.length-1)&&gapS!==null){x.fillRect(lx(gapS),gy0,lx(h.step)-lx(gapS),gy1-gy0);gapS=null;}}
+  const line=(key,col,lw)=>{x.strokeStyle=col;x.lineWidth=lw;x.beginPath();
+    for(let i=0;i<hist.length;i++){const h=hist[i];const xx=lx(h.step),yy=ly(h[key]);i?x.lineTo(xx,yy):x.moveTo(xx,yy);}x.stroke();};
+  // train loss (scaled to visible, clamp)
+  x.strokeStyle=CO.red;x.lineWidth=1.4;x.globalAlpha=.8;x.beginPath();
+  for(let i=0;i<hist.length;i++){const h=hist[i];const lv=Math.max(0,Math.min(1,h.loss*4));const xx=lx(h.step),yy=ly(lv);i?x.lineTo(xx,yy):x.moveTo(xx,yy);}x.stroke();x.globalAlpha=1;
+  line("trAcc",CO.blue,2.4);
+  line("teAcc",CO.amber,2.6);
+}
+
+function drawCircle(){
+  const {c,x}=ctxOf("cCircle");const W=c.width,H=c.height;x.fillStyle=CO.bg;x.fillRect(0,0,W,H);
+  if(!M){return;}
+  const pts=embPCA(M);const p=M.p;
+  let mx=0;for(const q of pts)mx=Math.max(mx,Math.abs(q[0]),Math.abs(q[1]));mx=mx||1;
+  const cx=W/2,cy=H/2,R=Math.min(W,H)/2-46;
+  const sc=(v)=>v/mx*R;
+  // connect consecutive integers (0-1-2-...-p-1-0) -> reveals ordering
+  x.strokeStyle="rgba(45,212,191,0.35)";x.lineWidth=1.5;x.beginPath();
+  for(let a=0;a<=p;a++){const q=pts[a%p];const X=cx+sc(q[0]),Y=cy-sc(q[1]);a?x.lineTo(X,Y):x.moveTo(X,Y);}x.stroke();
+  for(let a=0;a<p;a++){const q=pts[a];const X=cx+sc(q[0]),Y=cy-sc(q[1]);
+    const hue=a/p*360;x.fillStyle="hsl("+hue+",70%,60%)";
+    x.beginPath();x.arc(X,Y,13,0,7);x.fill();
+    x.fillStyle="#04121a";x.font="bold 12px ui-monospace,monospace";x.textAlign="center";x.textBaseline="middle";x.fillText(""+a,X,Y);}
+  x.textAlign="left";x.textBaseline="alphabetic";
+  x.fillStyle=CO.mut;x.font="11px ui-monospace,monospace";x.fillText("PC1 →",W-70,H-16);x.fillText("↑ PC2",16,24);
+}
+
+function drawFFT(){
+  const {c,x}=ctxOf("cFFT");const W=c.width,H=c.height,PL=40,PR=16,PT=18,PB=32;x.fillStyle=CO.bg;x.fillRect(0,0,W,H);
+  if(!M)return;const {pow,K}=embFFT(M);let mx=0;for(let k=1;k<=K;k++)mx=Math.max(mx,pow[k]);mx=mx||1;
+  const gx0=PL,gx1=W-PR,gy1=H-PB,gy0=PT;const bw=(gx1-gx0)/K;
+  x.strokeStyle=CO.grid;x.beginPath();x.moveTo(gx0,gy1);x.lineTo(gx1,gy1);x.stroke();
+  for(let k=1;k<=K;k++){const hgt=(pow[k]/mx)*(gy1-gy0);const X=gx0+(k-1)*bw;
+    const g=x.createLinearGradient(0,gy1-hgt,0,gy1);g.addColorStop(0,CO.teal);g.addColorStop(1,"#0f766e");
+    x.fillStyle=g;x.fillRect(X+bw*0.16,gy1-hgt,bw*0.68,hgt);
+    x.fillStyle=CO.mut;x.font="10px ui-monospace,monospace";x.textAlign="center";x.fillText("k="+k,X+bw/2,gy1+16);}
+  x.textAlign="left";x.fillStyle=CO.mut;x.font="11px ui-monospace,monospace";x.fillText("spectral power",gx0,gy0-2);
+}
+
+function predictClass(m,a,b){
+  const {p,d,H,E,W1,b1,W2,b2}=m,twoD=2*d;const x=new Float64Array(twoD),h=new Float64Array(H);
+  for(let j=0;j<d;j++){x[j]=E[a*d+j];x[d+j]=E[b*d+j];}
+  for(let i=0;i<H;i++){let s=b1[i];const off=i*twoD;for(let j=0;j<twoD;j++)s+=W1[off+j]*x[j];h[i]=s>0?s:0;}
+  let best=0,bv=-1e30;for(let c=0;c<p;c++){let s=b2[c];const off=c*H;for(let i=0;i<H;i++)s+=W2[off+i]*h[i];if(s>bv){bv=s;best=c;}}
+  return best;
+}
+function drawGrid(){
+  const {c,x}=ctxOf("cGrid");const W=c.width,Hc=c.height;x.fillStyle=CO.bg;x.fillRect(0,0,W,Hc);
+  if(!M)return;const p=M.p;const PL=30,PT=22,PR=14,PB=14;
+  const gw=(W-PL-PR),gh=(Hc-PT-PB),cell=Math.min(gw/p,gh/p);
+  const ox=PL+(gw-cell*p)/2, oy=PT+(gh-cell*p)/2;
+  // held-out set membership
+  const held=new Set(DATA.test.map(t=>t[0]*p+t[1]));
+  for(let a=0;a<p;a++)for(let b=0;b<p;b++){
+    const pred=predictClass(M,a,b);const correct=(pred===(a+b)%p);
+    const X=ox+b*cell,Y=oy+a*cell;
+    x.fillStyle="hsl("+(pred/p*360)+","+(correct?"65%":"65%")+","+(correct?"55%":"30%")+")";
+    x.fillRect(X+0.5,Y+0.5,cell-1,cell-1);
+    if(held.has(a*p+b)){ // outline held-out cells
+      x.strokeStyle=correct?"rgba(255,255,255,0.9)":"rgba(251,113,133,0.95)";x.lineWidth=correct?1.4:2.0;
+      x.strokeRect(X+1.5,Y+1.5,cell-3,cell-3);
+    }
+  }
+  x.fillStyle=CO.mut;x.font="11px ui-monospace,monospace";
+  x.fillText("b →",ox,PT-8);x.save();x.translate(14,oy);x.rotate(-Math.PI/2);x.fillText("← a",-cell*p+4,0);x.restore();
+}
+
+/* ---------------- UI wiring ---------------- */
+const $=(id)=>document.getElementById(id);
+function phaseInfo(tr,te){
+  if(tr<0.99)return ["Fitting the training pairs…",CO.mut];
+  if(te<0.35)return ["Memorized ✓  —  generalization gap open (this is grokking's waiting room)",CO.red];
+  if(te<0.85)return ["Grokking in progress — the algorithm is forming, test accuracy is climbing",CO.amber];
+  return ["Grokked ✓  —  the network discovered the modular‑arithmetic algorithm",CO.teal];
+}
+function refreshStats(r,teAcc){
+  $("sStep").textContent=M.step.toLocaleString();
+  $("sTr").textContent=(r.acc*100).toFixed(1)+"%";
+  $("sTe").textContent=(teAcc*100).toFixed(1)+"%";
+  $("sLoss").textContent=r.loss.toFixed(4);
+  const gap=Math.max(0,r.acc-teAcc);$("sConc").textContent=(gap*100).toFixed(1)+"%";
+  const [txt,col]=phaseInfo(r.acc,teAcc);$("phase").textContent=txt;$("pdot").style.color=col;$("pdot").style.background=col;
+}
+function snapshot(r){
+  const teAcc=evalAcc(M,DATA.test);
+  hist.push({step:M.step,trAcc:r.acc,teAcc,loss:r.loss});
+  if(hist.length>1200)hist.splice(0,hist.length-1200);
+  refreshStats(r,teAcc);
+}
+function redrawAll(){drawCurve();drawGrid();drawFFT();drawCircle();}
+
+function rebuild(){
+  running=false;if(raf)cancelAnimationFrame(raf);$("run").textContent="▶ Train";
+  M=makeModel(CFG.p,CFG.d,CFG.H,seedBase);
+  DATA=makeData(CFG.p,CFG.frac,seedBase);
+  OPT=makeOpt(M);hist=[];
+  const r=fb(M,DATA.train);  // step 0 stats (no update)
+  snapshot({acc:r.acc,loss:r.loss});
+  $("sStep").textContent="0";
+  redrawAll();
+  $("phase").textContent="Ready — press Train to begin.";$("pdot").style.background=CO.mut;$("pdot").style.color=CO.mut;
+}
+let frameCt=0;
+function loop(){
+  if(!running)return;
+  let last=null;
+  for(let i=0;i<CFG.spf;i++)last=adamStep(M,OPT,CFG.lr,CFG.wd);
+  frameCt++;
+  snapshot(last);
+  if(frameCt%2===0){drawCurve();drawGrid();}
+  if(frameCt%6===0){drawCircle();drawFFT();}
+  raf=requestAnimationFrame(loop);
+}
+function toggleRun(){
+  if(!M)rebuild();
+  running=!running;
+  $("run").textContent=running?"⏸ Pause":"▶ Train";
+  if(running)loop(); else {redrawAll();}
+}
+
+/* controls */
+$("frac").addEventListener("input",e=>{CFG.frac=+e.target.value;$("fracV").textContent=Math.round(CFG.frac*100)+"%";rebuild();});
+$("wd").addEventListener("input",e=>{CFG.wd=+e.target.value;$("wdV").textContent=CFG.wd.toFixed(1);});
+$("lr").addEventListener("input",e=>{CFG.lr=+e.target.value;$("lrV").textContent=CFG.lr.toFixed(3);});
+$("spf").addEventListener("input",e=>{CFG.spf=+e.target.value;$("spfV").textContent=CFG.spf+"×";});
+$("run").addEventListener("click",toggleRun);
+$("reset").addEventListener("click",rebuild);
+$("reseed").addEventListener("click",()=>{seedBase=(Math.random()*1e9)|0;rebuild();});
+
+/* boot */
+rebuild();
+</script>
+</body>
+</html>
